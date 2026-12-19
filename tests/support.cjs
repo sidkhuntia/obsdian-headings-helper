@@ -40,18 +40,62 @@ function loadSources() {
         }
         hide() { this.hidden = true; }
     }
-    const obsidian = {
-        Notice,
-        Modal: class { constructor(app) { this.app = app; } open() {} close() {} },
-        Setting: class {},
-        Plugin: class {}
-    };
+    const modals = [];
+    function fakeEl(tag) {
+        return {
+            tag,
+            texts: [],
+            children: [],
+            style: {},
+            setText(text) { this.texts.push(text); },
+            empty() { this.children.length = 0; this.texts.length = 0; },
+            createEl(childTag, info) {
+                const child = fakeEl(childTag);
+                child.texts.push(typeof info === 'string' ? info : (info && info.text) || '');
+                this.children.push(child);
+                return child;
+            },
+            createSpan(info) { return this.createEl('span', info); }
+        };
+    }
+    class Modal {
+        constructor(app) {
+            this.app = app;
+            this.titleEl = fakeEl('title');
+            this.contentEl = fakeEl('content');
+            this.settings = [];
+            this.closed = false;
+            modals.push(this);
+        }
+        open() { this.onOpen(); }
+        close() { this.closed = true; this.onClose(); }
+    }
+    class Setting {
+        constructor(containerEl) {
+            this.buttons = [];
+            const modal = modals[modals.length - 1];
+            if (modal && modal.contentEl === containerEl) modal.settings.push(this);
+        }
+        addButton(callback) {
+            const button = {
+                text: '',
+                cta: false,
+                setButtonText(text) { this.text = text; return this; },
+                setCta() { this.cta = true; return this; },
+                onClick(fn) { this.click = fn; return this; }
+            };
+            callback(button);
+            this.buttons.push(button);
+            return this;
+        }
+    }
+    const obsidian = { Notice, Modal, Setting, Plugin: class {} };
 
     const entry = { exports: {} };
     const localRequire = createRequire(path.join(root, 'main.js'));
     const load = name => (name === 'obsidian' ? obsidian : localRequire(name));
     new Function('module', 'exports', 'require', bundle.outputFiles[0].text)(entry, entry.exports, load);
-    return { src: entry.exports, notices };
+    return { src: entry.exports, notices, modals };
 }
 
 /* ---- DOM-ish fragment stub so warning buttons can be clicked ---- */
