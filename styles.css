@@ -1,100 +1,31 @@
 /*
-
-This CSS file will be included with your plugin, and
-available in the app when your plugin is enabled.
-
-If your plugin does not need CSS, delete this file.
-
-*/
-
-/*
   Heading Helper Plugin Styles
-  Based on the Lapel plugin approach for proper gutter alignment
+  Based on the Lapel plugin approach for proper gutter alignment.
+
+  Per-marker values arrive as CSS custom properties set inline by the plugin:
+    --hh-font-size, --hh-opacity   always
+    --hh-bg, --hh-fg               standard / compact styles
+    --hh-color                     per-level colour for minimal / text-only styles
 */
 
 /* Hide gutters inside table cell editor */
-.table-cell-wrapper .cm-gutters {
+.table-cell-wrapper .cm-heading-helper-gutter {
 	display: none;
+}
+
+/* Canvas cards, and notes excluded by file/folder settings */
+.cm-editor:has(.heading-helper-excluded) .cm-heading-helper-gutter {
+	display: none !important;
 }
 
 /* Main gutter styling */
 .cm-heading-helper-gutter {
-	font-size: var(--font-smallest);
 	letter-spacing: 0.015em;
 	text-align: center;
 	width: 4ch;
 	min-width: 4ch;
 }
 
-/* Heading marker styling */
-.cm-heading-helper-marker {
-	cursor: var(--cursor);
-	color: var(--text-faint);
-	display: inline-block;
-	font-weight: 500;
-	transition: color 0.15s ease;
-	user-select: none;
-	line-height: 1.2;
-}
-
-/* Hover and active states */
-.cm-heading-helper-marker.has-active-menu,
-.cm-heading-helper-marker:hover {
-	color: var(--text-accent-hover);
-}
-
-/* Level-specific markers with custom CSS variables */
-.cm-heading-helper-marker[data-level='1'] {
-	--heading-marker: 'H1';
-	color: var(--text-accent);
-	font-weight: 600;
-}
-
-.cm-heading-helper-marker[data-level='2'] {
-	--heading-marker: 'H2';
-	color: var(--text-muted);
-	font-weight: 600;
-}
-
-.cm-heading-helper-marker[data-level='3'] {
-	--heading-marker: 'H3';
-	color: var(--text-muted);
-	font-weight: 500;
-}
-
-.cm-heading-helper-marker[data-level='4'] {
-	--heading-marker: 'H4';
-	color: var(--text-muted);
-	font-weight: 500;
-}
-
-.cm-heading-helper-marker[data-level='5'] {
-	--heading-marker: 'H5';
-	color: var(--text-faint);
-	font-weight: 400;
-}
-
-.cm-heading-helper-marker[data-level='6'] {
-	--heading-marker: 'H6';
-	color: var(--text-faint);
-	font-weight: 400;
-}
-
-/* Display the marker content */
-.cm-heading-helper-marker:before {
-	content: var(--heading-marker);
-}
-
-/* Optional: Custom styling for different themes */
-.theme-dark .cm-heading-helper-marker[data-level='1'] {
-	color: var(--color-accent);
-}
-
-.theme-light .cm-heading-helper-marker[data-level='1'] {
-	color: var(--color-accent);
-}
-
-/* Ensure proper alignment with heading text */
 .cm-heading-helper-gutter .cm-gutterElement {
 	display: flex;
 	align-items: center;
@@ -102,20 +33,183 @@ If your plugin does not need CSS, delete this file.
 	min-height: var(--line-height-normal);
 }
 
-/* Additional customization examples (commented out by default) */
-/*
-.cm-heading-helper-marker[data-level="1"] {
-  --heading-marker: "●";
-  font-size: 14px;
+/* Heading marker */
+.cm-heading-helper-marker {
+	--hh-default-color: var(--text-muted);
+	cursor: var(--cursor);
+	color: var(--hh-color, var(--hh-default-color));
+	display: inline-block;
+	font-size: var(--hh-font-size, var(--font-smallest));
+	font-weight: 500;
+	line-height: 1.2;
+	opacity: var(--hh-opacity, 1);
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-tap-highlight-color: transparent;
+	transition: color 140ms ease, background-color 140ms ease, opacity 140ms ease;
 }
 
-.cm-heading-helper-marker[data-level="2"] {
-  --heading-marker: "○";
-  font-size: 12px;
+/* Theme defaults per level (neutral, used when no custom colour is set) */
+.cm-heading-helper-marker[data-level='1'] {
+	--hh-default-color: var(--text-normal);
+	font-weight: 600;
 }
 
-.cm-heading-helper-marker[data-level="3"] {
-  --heading-marker: "▪";
-  font-size: 10px;
+.cm-heading-helper-marker[data-level='2'] {
+	font-weight: 600;
 }
-*/
+
+.cm-heading-helper-marker[data-level='5'],
+.cm-heading-helper-marker[data-level='6'] {
+	--hh-default-color: var(--text-faint);
+	font-weight: 400;
+}
+
+/* Hover, focus and open-menu states */
+.cm-heading-helper-marker:hover,
+.cm-heading-helper-marker.has-active-menu {
+	color: var(--hh-color, var(--text-normal));
+	opacity: 1;
+}
+
+.cm-heading-helper-marker:focus-visible {
+	outline: 2px solid var(--background-modifier-border-focus);
+	outline-offset: 1px;
+	opacity: 1;
+}
+
+/* ---- Badge styles ---- */
+
+/* text-only: plain "H2" text (default) – nothing extra needed */
+
+/* minimal: digit only, quieter */
+.cm-heading-helper-marker.hh-style-minimal {
+	font-variant-numeric: tabular-nums;
+	font-weight: 400;
+}
+
+/* standard + compact: filled badge */
+.cm-heading-helper-marker.hh-style-standard,
+.cm-heading-helper-marker.hh-style-compact {
+	background-color: var(--hh-bg, var(--background-modifier-hover));
+	border-radius: var(--radius-s);
+	color: var(--hh-fg, var(--text-normal));
+	font-weight: 600;
+	padding: 0.1em 0.45em;
+}
+
+.cm-heading-helper-marker.hh-style-compact {
+	min-width: 1.6em;
+	padding: 0.1em 0.3em;
+}
+
+.cm-heading-helper-marker.hh-style-standard:hover,
+.cm-heading-helper-marker.hh-style-compact:hover,
+.cm-heading-helper-marker.hh-style-standard.has-active-menu,
+.cm-heading-helper-marker.hh-style-compact.has-active-menu {
+	color: var(--hh-fg, var(--text-normal));
+	filter: brightness(1.1);
+}
+
+/* ---- Hover-only visibility ---- */
+
+.cm-heading-helper-gutter.hh-hover-only .cm-heading-helper-marker {
+	opacity: 0;
+}
+
+.cm-heading-helper-gutter.hh-hover-only:hover .cm-heading-helper-marker,
+.cm-heading-helper-gutter.hh-hover-only .cm-heading-helper-marker:focus-visible,
+.cm-heading-helper-gutter.hh-hover-only .cm-heading-helper-marker.has-active-menu {
+	opacity: var(--hh-opacity, 1);
+}
+
+/* No hover on touch screens: hover-only mode would hide badges for good. */
+@media (hover: none) {
+	.cm-heading-helper-gutter.hh-hover-only .cm-heading-helper-marker {
+		opacity: var(--hh-opacity, 1);
+	}
+}
+
+/* ---- Touch / mobile: bigger tap targets ---- */
+
+@media (pointer: coarse) {
+	.cm-heading-helper-gutter {
+		width: 3rem;
+		min-width: 3rem;
+	}
+
+	/* Grow the hit area (at least 44px) without changing how the badge looks. */
+	.cm-heading-helper-marker {
+		position: relative;
+	}
+
+	.cm-heading-helper-marker::after {
+		content: '';
+		height: 2.75rem;
+		left: 50%;
+		position: absolute;
+		top: 50%;
+		transform: translate(-50%, -50%);
+		width: 2.75rem;
+	}
+}
+
+/* ---- Settings tab ---- */
+
+.heading-helper-setting-status {
+	color: var(--text-muted);
+	margin-top: var(--size-4-1);
+	min-height: 1em;
+}
+
+.heading-helper-setting-status.is-error {
+	color: var(--text-error);
+}
+
+.heading-helper-path-list textarea {
+	font-family: var(--font-monospace);
+	min-width: 16rem;
+	width: 100%;
+}
+
+.heading-helper-level-color button.is-hidden {
+	visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cm-heading-helper-marker {
+		transition: none;
+	}
+}
+
+.heading-helper-path {
+    display: flex;
+    align-items: center;
+    overflow-x: auto;
+    padding: 4px 8px;
+    gap: 4px;
+    color: var(--text-muted);
+    background: var(--background-primary);
+}
+
+.heading-helper-path:empty {
+    display: none;
+}
+
+.heading-helper-path button {
+    flex: none;
+    font-size: var(--font-ui-small);
+    color: var(--text-muted);
+    background: transparent;
+    box-shadow: none;
+}
+
+.heading-helper-path button:hover {
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
+}
+
+.heading-helper-repair-list {
+    max-height: 50vh;
+    overflow-y: auto;
+}

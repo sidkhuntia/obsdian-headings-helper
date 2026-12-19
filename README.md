@@ -1,64 +1,46 @@
 # Heading Helper
 
-A simple plugin that makes working with headings in Obsidian faster and more visual.
+Edit a note's structure directly in Obsidian. Click an H1–H6 badge beside a heading to change its level, or promote a whole section and bring its children along. One undo restores the original levels.
 
-## Features
+![Promoting Setup with Installation and Configuration nested beneath it](docs/section.gif)
 
-- **Visual heading indicators** - See H1, H2, H3, etc. markers in the editor gutter
-- **Quick heading changes** - Click gutter markers to change heading levels
-- **Keyboard commands** - Cycle heading levels up/down or set specific levels
-- **Smart hierarchy** - Warns about heading structure issues (optional)
+## Getting started
 
-## Usage
+[Install Heading Helper](https://community.obsidian.md/plugins/heading-helper) from **Settings → Community plugins → Browse** and enable it. Open a Markdown note in editing mode. Click a heading badge or open the command palette and search for **Heading Helper**.
 
-### Gutter Markers
-- Heading markers (H1, H2, H3, etc.) appear in the gutter next to each heading
-- Click any marker to open a menu and change the heading level
-- Markers are color-coded by importance (H1/H2 are more prominent)
+## Reorganize a note
 
-### Commands
-The plugin adds several commands you can assign hotkeys to:
+Place the cursor in a section and choose **Promote section** or **Demote section**. The section ends just before the next heading of equal or higher rank. The example below promotes Setup by one level. Troubleshooting stays at H2.
 
-- **Cycle heading level** - Cycles through H1 → H2 → H3 → H4 → H5 → H6 → Paragraph
-- **Decrease heading level** - H3 → H2 → H1
-- **Increase heading level** - H1 → H2 → H3
-- **Set as Heading 1-6** - Directly set specific heading levels
-- **Set as Paragraph** - Convert heading to normal text
+| Before | After |
+| --- | --- |
+| ![Setup at H2](docs/before.png) | ![Setup at H1](docs/after.png) |
 
-### Settings
-- **Show gutter badges** - Toggle the visual markers on/off
-- **Hierarchy checking** - Get warnings when heading structure might be confusing
-- **Allow hierarchy override** - Choose whether to block or just warn about structure issues
+- Move a section up or down, duplicate it or extract it into a new note.
+- Insert a sibling or child heading, copy a heading link or fold headings at a chosen level.
+- Run **Preview and repair heading hierarchy** to review skipped levels before applying changes.
 
-## Installation
+## Keyboard shortcuts
 
-### From Community Plugins (Recommended)
-1. Open Obsidian Settings
-2. Go to Community Plugins and turn off Safe Mode
-3. Click Browse and search for "Heading Helper"
-4. Install and enable the plugin
+Open **Settings → Hotkeys**, search for **Heading Helper** and assign shortcuts. These are suggested bindings. Choose available combinations on your device.
 
-### Manual Installation
-1. Download the latest release files (`main.js`, `manifest.json`, `styles.css`)
-2. Create a folder named `heading-helper` in your vault's `.obsidian/plugins/` directory
-3. Place the downloaded files in that folder
-4. Enable the plugin in Obsidian Settings → Community Plugins
+| Command | macOS | Windows and Linux |
+| --- | --- | --- |
+| Cycle heading level | ⌘ ⇧ H | Ctrl Shift H |
+| Promote section | ⌘ ⌥ ← | Ctrl Alt ← |
+| Demote section | ⌘ ⌥ → | Ctrl Alt → |
 
-## Support
+Select several lines to change multiple heading levels together. Use **Set as heading 1** through **Set as heading 6** for an exact level, or **Set as paragraph** to remove the heading marker.
 
-If you find this plugin helpful, you can:
-- ⭐ Star the repository
-- 🐛 Report issues on GitHub
-- 💡 Suggest new features
+## Settings
 
-## License
+- **Cycling** — Choose the levels you use. Try `H1,H2,H3,List,Text` for an outline that includes bullets and paragraphs.
+- **Navigation** — Turn on breadcrumbs to jump to a parent section.
+- **Appearance** — Choose badge style, size, opacity and per-level colors. Hide badges until hover on desktop or exclude selected folders and files.
+- **Hierarchy** — Configure warnings for skipped levels and choose whether to allow overrides.
 
-MIT License - see LICENSE file for details.
+## Manual installation
 
-<hr>
+Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/sidkhuntia/obsdian-headings-helper/releases/latest). Place all three in `.obsidian/plugins/heading-helper/` inside your vault, reload Obsidian and enable Heading Helper.
 
-# Roadmap
-- [ ] Integrate with Automatic Table of Contents to show the heading level in the toc
-- [ ] Customizable color for each heading level
-- [ ] Squash all actions into one action to better integrate with undo/redo
-- [ ] Allow for vim keybinds
+[Report an issue](https://github.com/sidkhuntia/obsdian-headings-helper/issues) · [MIT license](LICENSE)

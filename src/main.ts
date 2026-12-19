@@ -1,12 +1,16 @@
-import { Plugin, MarkdownView, Editor } from 'obsidian';
-import { HeadingLevel, HeadingHelperSettings } from './types';
-import { DEFAULT_SETTINGS, HeadingHelperSettingTab } from './settings';
+import { Plugin, Editor } from 'obsidian';
+import { HeadingLevel, HeadingHelperSettings, normalizeSettings } from './types';
+import { breadcrumbs } from './breadcrumbs';
+import type { Extension } from '@codemirror/state';
+import { HeadingHelperSettingTab } from './settings';
 import { HeadingOperations } from './heading-operations';
+import { registerSectionCommands } from './section-commands';
 import { GutterBadgeManager } from './gutter-badge';
 
 export default class HeadingHelperPlugin extends Plugin {
     settings: HeadingHelperSettings;
     private headingOps: HeadingOperations;
+    private extensions: Extension[] = [];
     private badgeManager: GutterBadgeManager;
 
     async onload(): Promise<void> {
@@ -18,7 +22,7 @@ export default class HeadingHelperPlugin extends Plugin {
     }
 
     async loadSettings(): Promise<void> {
-        this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+        this.settings = normalizeSettings(await this.loadData());
     }
 
     async saveSettings(): Promise<void> {
@@ -29,15 +33,35 @@ export default class HeadingHelperPlugin extends Plugin {
 
     private initializeComponents(): void {
         this.headingOps = new HeadingOperations(this.settings, this.app);
-        this.badgeManager = new GutterBadgeManager(this.settings, this.handleBadgeLevelChange.bind(this));
+        this.badgeManager = new GutterBadgeManager(
+            this.settings,
+            (line, level, editor) => this.headingOps.setHeadingLevel(editor, level, line),
+            (line, delta, editor) => this.headingOps.shiftSection(editor, delta, line - 1),
+            this.app
+        );
     }
 
     private updateComponents(): void {
         this.headingOps = new HeadingOperations(this.settings, this.app);
         this.badgeManager.updateSettings(this.settings);
+        this.refreshExtensions();
     }
 
     private registerCommands(): void {
+        registerSectionCommands(this);
+        for (const delta of [-1, 1] as const) {
+            this.addCommand({
+                id: delta === -1 ? 'promote-section' : 'demote-section',
+                name: delta === -1 ? 'Promote section' : 'Demote section',
+                editorCallback: editor => this.headingOps.shiftSection(editor, delta)
+            });
+        }
+        this.addCommand({
+            id: 'repair-hierarchy',
+            name: 'Preview and repair heading hierarchy',
+            editorCallback: editor => this.headingOps.repairHierarchy(editor)
+        });
+
         // Cycle heading command
         this.addCommand({
             id: 'cycle-heading',
@@ -81,14 +105,14 @@ export default class HeadingHelperPlugin extends Plugin {
     }
 
     private registerEditorExtensions(): void {
-        this.registerEditorExtension(this.badgeManager.getExtension());
+        this.refreshExtensions();
+        this.registerEditorExtension(this.extensions);
     }
 
-    private async handleBadgeLevelChange(lineNumber: number, newLevel: HeadingLevel): Promise<void> {
-        const activeView = this.app.workspace.getActiveViewOfType(MarkdownView);
-        if (activeView?.editor) {
-            await this.headingOps.setHeadingLevel(activeView.editor, newLevel, lineNumber);
-        }
+    private refreshExtensions(): void {
+        this.extensions.length = 0;
+        this.extensions.push(this.badgeManager.getExtension());
+        if (this.settings.showBreadcrumbs) this.extensions.push(breadcrumbs(this.settings));
     }
 
     // Public API for other plugins

@@ -11,17 +11,21 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Use Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
-          node-version: "18.x"
+          node-version: "22.x"
 
       - name: Build plugin
         run: |
-          npm install
+          test "$GITHUB_REF_NAME" = "$(node -p "require('./manifest.json').version")"
+          npm ci
+          npm test
           npm run build
+          test -s main.js
+          test -s styles.css
 
       - name: Create release
         env:
@@ -30,5 +34,5 @@ jobs:
           tag="${GITHUB_REF#refs/tags/}"
 
           gh release create "$tag" \
-            --title="$tag" \
+            --notes-file RELEASE.md --title="$tag" \
             main.js manifest.json styles.css
