@@ -23,6 +23,8 @@ const PARSE_BUDGET_MS = 30;
 const BREADCRUMB_PARSE_BUDGET_MS = 60;
 const MAX_BREADCRUMB_TITLE = 48;
 
+const NO_MARKERS = RangeSet.empty as RangeSet<GutterMarker>;
+
 type SyntaxTree = ReturnType<typeof syntaxTree>;
 
 export type LevelChangeCallback = (lineNumber: number, newLevel: HeadingLevel, editor: Editor) => void;
@@ -56,9 +58,8 @@ class HeadingMarker extends GutterMarker {
         super();
     }
 
-    toDOM(view: EditorView): HTMLElement {
-        const doc = view.dom.ownerDocument;
-        const el = doc.createElement('div');
+    toDOM(): HTMLElement {
+        const el = createDiv();
         const style = this.appearance.style;
         el.className = `${MARKER_CSS_CLASS} hh-style-${style}`;
         el.dataset.level = String(this.headingLevel);
@@ -164,12 +165,12 @@ export function isHostedInCanvas(view: EditorView): boolean {
 // ---------------------------------------------------------------------------
 
 class HeadingMarkersPlugin {
-    markers: RangeSet<GutterMarker> = RangeSet.empty;
+    markers: RangeSet<GutterMarker> = NO_MARKERS;
     private excluded: boolean;
     private readonly checkHost = () => {
         if (!this.excluded && isHostedInCanvas(this.view)) {
             this.excluded = true;
-            this.markers = RangeSet.empty;
+            this.markers = NO_MARKERS;
             this.syncExcludedClass();
         }
     };
@@ -178,7 +179,7 @@ class HeadingMarkersPlugin {
     constructor(private readonly view: EditorView, private readonly ctx: GutterContext) {
         const s = ctx.settings;
         for (let level = 1; level <= 6; level++) {
-            this.appearances[level] = buildAppearance(s, level as HeadingLevel);
+            this.appearances[level] = buildAppearance(s, level);
         }
 
         this.excluded = (s.excludeCanvas && isHostedInCanvas(view))
@@ -198,13 +199,13 @@ class HeadingMarkersPlugin {
 
     buildMarkers(): RangeSet<GutterMarker> {
         if (!this.ctx.settings.showGutterBadges || this.excluded) {
-            return RangeSet.empty;
+            return NO_MARKERS;
         }
 
         const view = this.view;
         const doc = view.state.doc;
         const ranges = view.visibleRanges;
-        if (ranges.length === 0) return RangeSet.empty;
+        if (ranges.length === 0) return NO_MARKERS;
 
         const tree = getTree(view, ranges[ranges.length - 1].to, PARSE_BUDGET_MS);
         const builder = new RangeSetBuilder<GutterMarker>();
@@ -301,9 +302,9 @@ function findAncestors(view: EditorView, lineNumber: number, level: HeadingLevel
     const doc = view.state.doc;
     const tree = getTree(view, doc.line(lineNumber).from, BREADCRUMB_PARSE_BUDGET_MS);
     const found: Ancestor[] = [];
-    let wanted = level as number;
+    let wanted = level;
 
-    for (let n = lineNumber - 1; n >= 1 && wanted > 1; n--) {
+    for (let n = lineNumber - 1; n >= 1 && wanted > HeadingLevel.H1; n--) {
         const line = doc.line(n);
         if (line.text.indexOf('#') === -1 || !HEADING_CANDIDATE.test(line.text)) continue;
 
@@ -365,13 +366,13 @@ function showLevelSelectionMenu(
             .onClick(() => ctx.onLevelChange(lineNumber, HeadingLevel.Paragraph, editor))
     );
 
-    for (let level = 1; level <= 6; level++) {
+    for (let level = HeadingLevel.H1; level <= HeadingLevel.H6; level++) {
         menu.addItem(item =>
             item
                 .setTitle(`Heading ${level}`)
                 .setIcon(`heading-${level}`)
                 .setChecked(level === current)
-                .onClick(() => ctx.onLevelChange(lineNumber, level as HeadingLevel, editor))
+                .onClick(() => ctx.onLevelChange(lineNumber, level, editor))
         );
     }
 
@@ -435,7 +436,7 @@ export function createHeadingGutterPlugin(
             gutter({
                 class: gutterClasses.join(' '),
                 markers(view) {
-                    return view.plugin(markers)?.markers || RangeSet.empty;
+                    return view.plugin(markers)?.markers || NO_MARKERS;
                 },
                 domEventHandlers: createGutterEventHandlers(ctx)
             })

@@ -1,8 +1,8 @@
 import { App, ButtonComponent, ColorComponent, PluginSettingTab, Setting, debounce } from 'obsidian';
+import type { SettingControl, SettingDefinition, SettingDefinitionItem } from 'obsidian';
 import {
     BadgeStyle,
     DEFAULT_SETTINGS,
-    HeadingLevel,
     HeadingHelperSettings,
     normalizeSettings,
     parseCycleOrder
@@ -11,12 +11,18 @@ import HeadingHelperPlugin from './main';
 
 export { DEFAULT_SETTINGS, normalizeSettings, parseCycleOrder };
 
+type SettingKey = keyof HeadingHelperSettings;
+type Definition = SettingDefinition<SettingKey>;
+type DefinitionItem = SettingDefinitionItem<SettingKey>;
+
 const BADGE_STYLE_LABELS: { [style in BadgeStyle]: string } = {
     'standard': 'Standard (filled, "H2")',
     'compact': 'Compact (filled, "2")',
     'minimal': 'Minimal (number only)',
     'text-only': 'Text only ("H2")'
 };
+
+const LEVEL_OPTIONS: Record<string, string> = { 1: 'H1', 2: 'H2', 3: 'H3', 4: 'H4', 5: 'H5', 6: 'H6' };
 
 const TEXT_SAVE_DELAY_MS = 600;
 
@@ -27,95 +33,200 @@ function toLines(value: string): string[] {
         .filter(line => line.length > 0);
 }
 
+/**
+ * The settings are described once, in `getSettingDefinitions()`. Obsidian 1.13+ renders and searches
+ * them itself; on older versions `display()` draws the same definitions.
+ */
 export class HeadingHelperSettingTab extends PluginSettingTab {
     plugin: HeadingHelperPlugin;
+    private readonly saveLater = debounce(() => { void this.plugin.saveSettings(); }, TEXT_SAVE_DELAY_MS, true);
 
     constructor(app: App, plugin: HeadingHelperPlugin) {
         super(app, plugin);
         this.plugin = plugin;
     }
 
-    display(): void {
-        const { containerEl } = this;
-        containerEl.empty();
-
-        // Fill in fields that older saved settings do not have yet.
-        Object.assign(this.plugin.settings, normalizeSettings(this.plugin.settings));
-
-        this.addHeadingSettings(containerEl);
-        this.addGutterSettings(containerEl);
-        this.addExclusionSettings(containerEl);
-        this.addHierarchySettings(containerEl);
-        this.addHelpSection(containerEl);
-    }
-
     private get settings(): HeadingHelperSettings {
         return this.plugin.settings;
     }
 
-    private async save(): Promise<void> {
+    getSettingDefinitions(): DefinitionItem[] {
+        return [
+            {
+                name: 'Enable heading cycling',
+                desc: 'Allow cycling through heading levels with commands',
+                control: { type: 'toggle', key: 'enableCycling' }
+            },
+            {
+                name: 'Wrap after H6',
+                desc: 'Allow H6 to demote to paragraph. If disabled, H6 will remain H6 when demoted.',
+                control: { type: 'toggle', key: 'wrapAfterH6' }
+            },
+            {
+                name: 'Minimum heading level',
+                desc: 'The minimum heading level for cycling operations',
+                control: { type: 'dropdown', key: 'minLevel', options: LEVEL_OPTIONS }
+            },
+            {
+                name: 'Maximum heading level',
+                desc: 'The maximum heading level for cycling operations',
+                control: { type: 'dropdown', key: 'maxLevel', options: LEVEL_OPTIONS }
+            },
+            {
+                name: 'Cycle order',
+                desc: 'Steps the cycle command goes through, for example "H1, H2, H3, List, Text". Names: H1–H6, List, Text. Leave empty for the default order.',
+                render: setting => this.renderCycleOrder(setting)
+            },
+            {
+                type: 'group',
+                heading: 'Gutter badges',
+                items: [
+                    {
+                        name: 'Show gutter badges',
+                        desc: 'Display heading level indicators in the editor gutter',
+                        control: { type: 'toggle', key: 'showGutterBadges' }
+                    },
+                    {
+                        name: 'Badge style',
+                        desc: 'How badges are drawn in the gutter',
+                        control: { type: 'dropdown', key: 'badgeStyle', options: BADGE_STYLE_LABELS }
+                    },
+                    {
+                        name: 'Show badges on hover only',
+                        desc: 'Reveal badges when the pointer is over the gutter. Touch devices always show them.',
+                        control: { type: 'toggle', key: 'showBadgesOnHoverOnly' }
+                    },
+                    {
+                        name: 'Badge font size',
+                        desc: 'In pixels',
+                        control: { type: 'slider', key: 'badgeFontSize', min: 10, max: 20, step: 1 }
+                    },
+                    {
+                        name: 'Badge opacity',
+                        desc: 'Resting opacity of badges, in percent',
+                        control: { type: 'slider', key: 'badgeOpacity', min: 20, max: 100, step: 5 }
+                    },
+                    {
+                        name: 'Badge background color',
+                        desc: 'Background of standard and compact badges when no level color is set',
+                        control: { type: 'color', key: 'badgeBackgroundColor' }
+                    },
+                    {
+                        name: 'Badge text color',
+                        desc: 'Text of standard and compact badges when no level color is set',
+                        control: { type: 'color', key: 'badgeTextColor' }
+                    },
+                    {
+                        name: 'Level colors',
+                        desc: 'Override the color for each heading level. Standard and compact badges use it as the fill; other styles use it for the text. Reset returns a level to the theme default.'
+                    },
+                    ...[1, 2, 3, 4, 5, 6].map((level): Definition => ({
+                        name: `Heading ${level}`,
+                        aliases: ['level color'],
+                        render: setting => this.renderLevelColor(setting, level)
+                    })),
+                    {
+                        name: 'Show heading breadcrumbs',
+                        desc: 'Jump to parent headings from the top of the editor or the badge menu.',
+                        control: { type: 'toggle', key: 'showBreadcrumbs' }
+                    }
+                ]
+            },
+            {
+                type: 'group',
+                heading: 'Exclusions',
+                cls: 'heading-helper-path-list',
+                items: [
+                    {
+                        name: 'Hide gutter in canvas',
+                        desc: 'Do not show badges inside canvas cards',
+                        control: { type: 'toggle', key: 'excludeCanvas' }
+                    },
+                    {
+                        name: 'Excluded folders',
+                        desc: 'One vault path per line. Notes inside these folders get no badges. Wildcards such as Daily/** are allowed.',
+                        control: { type: 'textarea', key: 'excludedFolders', placeholder: 'Templates\nArchive/**', rows: 4 }
+                    },
+                    {
+                        name: 'Excluded files',
+                        desc: 'One per line, as a vault path or just a file name. The .md extension is optional.',
+                        control: { type: 'textarea', key: 'excludedFiles', placeholder: 'Scratch\nProjects/Inbox.md', rows: 4 }
+                    }
+                ]
+            },
+            {
+                type: 'group',
+                heading: 'Hierarchy',
+                items: [
+                    {
+                        name: 'Check heading hierarchy',
+                        desc: 'Show warnings when heading structure might be problematic',
+                        control: { type: 'toggle', key: 'checkHierarchy' }
+                    },
+                    {
+                        name: 'Allow hierarchy override',
+                        desc: 'Allow operations to proceed even when hierarchy issues are detected',
+                        control: { type: 'toggle', key: 'allowHierarchyOverride' }
+                    }
+                ]
+            },
+            {
+                type: 'group',
+                heading: 'Usage tips',
+                items: [
+                    {
+                        name: 'Keyboard shortcuts',
+                        desc: 'Assign hotkeys to every command under Hotkeys in the main settings. Search for "Heading Helper".',
+                        searchable: false
+                    },
+                    {
+                        name: 'Badge menu',
+                        desc: 'Click a gutter badge to change its heading level, or focus one and press Enter.',
+                        searchable: false
+                    }
+                ]
+            }
+        ];
+    }
+
+    /** Stored value → control value. */
+    getControlValue(key: SettingKey): unknown {
+        switch (key) {
+            case 'minLevel':
+            case 'maxLevel':
+                return String(this.settings[key]);
+            case 'badgeOpacity':
+                return Math.round(this.settings.badgeOpacity * 100);
+            case 'excludedFolders':
+            case 'excludedFiles':
+                return this.settings[key].join('\n');
+            default:
+                return this.settings[key];
+        }
+    }
+
+    /** Control value → stored value. Goes through the plugin so open editors pick up the change. */
+    async setControlValue(key: SettingKey, value: unknown): Promise<void> {
+        switch (key) {
+            case 'minLevel':
+            case 'maxLevel':
+                this.settings[key] = Number(value);
+                break;
+            case 'badgeOpacity':
+                this.settings.badgeOpacity = Number(value) / 100;
+                break;
+            case 'excludedFolders':
+            case 'excludedFiles':
+                this.settings[key] = toLines(String(value));
+                this.saveLater();
+                return;
+            default:
+                Object.assign(this.settings, { [key]: value });
+        }
         await this.plugin.saveSettings();
     }
 
-    private addHeadingSettings(containerEl: HTMLElement): void {
-        new Setting(containerEl)
-            .setName('Enable heading cycling')
-            .setDesc('Allow cycling through heading levels with commands')
-            .addToggle(toggle => toggle
-                .setValue(this.settings.enableCycling)
-                .onChange(async (value) => {
-                    this.settings.enableCycling = value;
-                    await this.save();
-                }));
-
-        new Setting(containerEl)
-            .setName('Wrap after H6')
-            .setDesc('Allow H6 to demote to paragraph. If disabled, H6 will remain H6 when demoted.')
-            .addToggle(toggle => toggle
-                .setValue(this.settings.wrapAfterH6)
-                .onChange(async (value) => {
-                    this.settings.wrapAfterH6 = value;
-                    await this.save();
-                }));
-
-        new Setting(containerEl)
-            .setName('Minimum heading level')
-            .setDesc('The minimum heading level for cycling operations')
-            .addDropdown(dropdown => {
-                for (let level = HeadingLevel.H1; level <= HeadingLevel.H6; level++) {
-                    dropdown.addOption(level.toString(), `H${level}`);
-                }
-                return dropdown
-                    .setValue(this.settings.minLevel.toString())
-                    .onChange(async (value) => {
-                        this.settings.minLevel = parseInt(value) as HeadingLevel;
-                        await this.save();
-                    });
-            });
-
-        new Setting(containerEl)
-            .setName('Maximum heading level')
-            .setDesc('The maximum heading level for cycling operations')
-            .addDropdown(dropdown => {
-                for (let level = HeadingLevel.H1; level <= HeadingLevel.H6; level++) {
-                    dropdown.addOption(level.toString(), `H${level}`);
-                }
-                return dropdown
-                    .setValue(this.settings.maxLevel.toString())
-                    .onChange(async (value) => {
-                        this.settings.maxLevel = parseInt(value) as HeadingLevel;
-                        await this.save();
-                    });
-            });
-
-        this.addCycleOrderSetting(containerEl);
-    }
-
-    private addCycleOrderSetting(containerEl: HTMLElement): void {
-        const setting = new Setting(containerEl)
-            .setName('Cycle order')
-            .setDesc('Steps the cycle command goes through, for example "H1, H2, H3, List, Text". Names: H1–H6, List, Text. Leave empty for the default order.');
-
+    private renderCycleOrder(setting: Setting): void {
         const status = setting.descEl.createDiv({ cls: 'heading-helper-setting-status' });
         const refreshStatus = (): void => {
             const { order, invalid } = parseCycleOrder(this.settings.cycleOrder);
@@ -130,247 +241,108 @@ export class HeadingHelperSettingTab extends PluginSettingTab {
         };
         refreshStatus();
 
-        const saveLater = debounce(() => { void this.save(); }, TEXT_SAVE_DELAY_MS, true);
         setting.addText(text => text
             .setPlaceholder('H1, H2, H3, List, Text')
             .setValue(this.settings.cycleOrder)
             .onChange(value => {
                 this.settings.cycleOrder = value;
                 refreshStatus();
-                saveLater();
+                this.saveLater();
             }));
     }
 
-    private addGutterSettings(containerEl: HTMLElement): void {
-        new Setting(containerEl).setName('Gutter badges').setHeading();
+    private renderLevelColor(setting: Setting, level: number): void {
+        const index = level - 1;
+        const refs: { picker?: ColorComponent; reset?: ButtonComponent } = {};
+        const syncReset = (): void => {
+            refs.reset?.buttonEl.toggleClass('is-hidden', !this.settings.levelColors[index]);
+        };
 
-        new Setting(containerEl)
-            .setName('Show gutter badges')
-            .setDesc('Display heading level indicators in the editor gutter')
-            .addToggle(toggle => toggle
-                .setValue(this.settings.showGutterBadges)
-                .onChange(async (value) => {
-                    this.settings.showGutterBadges = value;
-                    await this.save();
-                }));
-
-        new Setting(containerEl)
-            .setName('Badge style')
-            .setDesc('How badges are drawn in the gutter')
-            .addDropdown(dropdown => {
-                (Object.keys(BADGE_STYLE_LABELS) as BadgeStyle[]).forEach(style => {
-                    dropdown.addOption(style, BADGE_STYLE_LABELS[style]);
-                });
-                return dropdown
-                    .setValue(this.settings.badgeStyle)
+        setting
+            .setClass('heading-helper-level-color')
+            .addColorPicker(colorPicker => {
+                refs.picker = colorPicker;
+                colorPicker
+                    .setValue(this.settings.levelColors[index] || this.settings.badgeBackgroundColor)
                     .onChange(async (value) => {
-                        this.settings.badgeStyle = value as BadgeStyle;
-                        await this.save();
+                        this.settings.levelColors[index] = value;
+                        syncReset();
+                        await this.plugin.saveSettings();
                     });
+            })
+            .addButton(button => {
+                refs.reset = button;
+                button
+                    .setButtonText('Reset')
+                    .setTooltip(`Use the theme color for heading ${level}`)
+                    .onClick(async () => {
+                        this.settings.levelColors[index] = '';
+                        refs.picker?.setValue(this.settings.badgeBackgroundColor);
+                        syncReset();
+                        await this.plugin.saveSettings();
+                    });
+                syncReset();
             });
-
-        new Setting(containerEl)
-            .setName('Show badges on hover only')
-            .setDesc('Reveal badges when the pointer is over the gutter. Touch devices always show them.')
-            .addToggle(toggle => toggle
-                .setValue(this.settings.showBadgesOnHoverOnly)
-                .onChange(async (value) => {
-                    this.settings.showBadgesOnHoverOnly = value;
-                    await this.save();
-                }));
-
-        new Setting(containerEl)
-            .setName('Badge font size')
-            .setDesc('In pixels')
-            .addSlider(slider => slider
-                .setLimits(10, 20, 1)
-                .setValue(this.settings.badgeFontSize)
-                .setDynamicTooltip()
-                .onChange(async (value) => {
-                    this.settings.badgeFontSize = value;
-                    await this.save();
-                }));
-
-        new Setting(containerEl)
-            .setName('Badge opacity')
-            .setDesc('Resting opacity of badges, in percent')
-            .addSlider(slider => slider
-                .setLimits(20, 100, 5)
-                .setValue(Math.round(this.settings.badgeOpacity * 100))
-                .setDynamicTooltip()
-                .onChange(async (value) => {
-                    this.settings.badgeOpacity = value / 100;
-                    await this.save();
-                }));
-
-        new Setting(containerEl)
-            .setName('Badge background color')
-            .setDesc('Background of standard and compact badges when no level color is set')
-            .addColorPicker(colorPicker => colorPicker
-                .setValue(this.settings.badgeBackgroundColor)
-                .onChange(async (value) => {
-                    this.settings.badgeBackgroundColor = value;
-                    await this.save();
-                }));
-
-        new Setting(containerEl)
-            .setName('Badge text color')
-            .setDesc('Text of standard and compact badges when no level color is set')
-            .addColorPicker(colorPicker => colorPicker
-                .setValue(this.settings.badgeTextColor)
-                .onChange(async (value) => {
-                    this.settings.badgeTextColor = value;
-                    await this.save();
-                }));
-
-        this.addLevelColorSettings(containerEl);
-
-        new Setting(containerEl)
-            .setName('Show heading breadcrumbs')
-            .setDesc('Jump to parent headings from the top of the editor or the badge menu.')
-            .addToggle(toggle => toggle
-                .setValue(this.settings.showBreadcrumbs)
-                .onChange(async (value) => {
-                    this.settings.showBreadcrumbs = value;
-                    await this.save();
-                }));
     }
 
-    private addLevelColorSettings(containerEl: HTMLElement): void {
-        new Setting(containerEl)
-            .setName('Level colors')
-            .setDesc('Override the color for each heading level. Standard and compact badges use it as the fill; other styles use it for the text. Reset returns a level to the theme default.');
+    /* ---- Obsidian before 1.13 ---- */
 
-        for (let level = 1; level <= 6; level++) {
-            const index = level - 1;
-            const refs: { picker?: ColorComponent; reset?: ButtonComponent } = {};
-
-            const syncReset = (): void => {
-                if (refs.reset) refs.reset.buttonEl.toggleClass('is-hidden', !this.settings.levelColors[index]);
-            };
-
-            new Setting(containerEl)
-                .setName(`Heading ${level}`)
-                .setClass('heading-helper-level-color')
-                .addColorPicker(colorPicker => {
-                    refs.picker = colorPicker;
-                    colorPicker
-                        .setValue(this.settings.levelColors[index] || this.settings.badgeBackgroundColor)
-                        .onChange(async (value) => {
-                            this.settings.levelColors[index] = value;
-                            syncReset();
-                            await this.save();
-                        });
-                })
-                .addButton(button => {
-                    refs.reset = button;
-                    button
-                        .setButtonText('Reset')
-                        .setTooltip(`Use the theme color for heading ${level}`)
-                        .onClick(async () => {
-                            this.settings.levelColors[index] = '';
-                            if (refs.picker) refs.picker.setValue(this.settings.badgeBackgroundColor);
-                            syncReset();
-                            await this.save();
-                        });
-                    syncReset();
-                });
+    display(): void {
+        this.containerEl.empty();
+        for (const item of this.getSettingDefinitions()) {
+            if (!('type' in item)) {
+                this.drawSetting(item);
+            } else if (item.type === 'group') {
+                if (item.heading) new Setting(this.containerEl).setName(item.heading).setHeading();
+                for (const child of item.items ?? []) {
+                    if (!('type' in child)) this.drawSetting(child);
+                }
+            }
         }
     }
 
-    private addExclusionSettings(containerEl: HTMLElement): void {
-        new Setting(containerEl).setName('Exclusions').setHeading();
-
-        new Setting(containerEl)
-            .setName('Hide gutter in canvas')
-            .setDesc('Do not show badges inside canvas cards')
-            .addToggle(toggle => toggle
-                .setValue(this.settings.excludeCanvas)
-                .onChange(async (value) => {
-                    this.settings.excludeCanvas = value;
-                    await this.save();
-                }));
-
-        this.addPathListSetting(
-            containerEl,
-            'Excluded folders',
-            'One vault path per line. Notes inside these folders get no badges. Wildcards such as Daily/** are allowed.',
-            'Templates\nArchive/**',
-            () => this.settings.excludedFolders,
-            (lines) => { this.settings.excludedFolders = lines; }
-        );
-
-        this.addPathListSetting(
-            containerEl,
-            'Excluded files',
-            'One per line, as a vault path or just a file name. The .md extension is optional.',
-            'Scratch\nProjects/Inbox.md',
-            () => this.settings.excludedFiles,
-            (lines) => { this.settings.excludedFiles = lines; }
-        );
+    private drawSetting(definition: Definition): void {
+        const setting = new Setting(this.containerEl).setName(definition.name);
+        if (definition.desc) setting.setDesc(definition.desc);
+        if (definition.control) {
+            this.drawControl(setting, definition.control);
+        } else if (definition.render) {
+            // Our render callbacks only use the row; SettingGroup does not exist on these versions.
+            (definition.render as (setting: Setting) => void)(setting);
+        }
     }
 
-    private addPathListSetting(
-        containerEl: HTMLElement,
-        name: string,
-        desc: string,
-        placeholder: string,
-        get: () => string[],
-        set: (lines: string[]) => void
-    ): void {
-        const saveLater = debounce(() => { void this.save(); }, TEXT_SAVE_DELAY_MS, true);
-        new Setting(containerEl)
-            .setName(name)
-            .setDesc(desc)
-            .setClass('heading-helper-path-list')
-            .addTextArea(area => {
-                area
-                    .setPlaceholder(placeholder)
-                    .setValue(get().join('\n'))
-                    .onChange(value => {
-                        set(toLines(value));
-                        saveLater();
-                    });
-                area.inputEl.rows = 4;
-            });
-    }
+    private drawControl(setting: Setting, control: SettingControl<SettingKey>): void {
+        const value = this.getControlValue(control.key);
+        const save = (next: unknown): Promise<void> => this.setControlValue(control.key, next);
 
-    private addHierarchySettings(containerEl: HTMLElement): void {
-        new Setting(containerEl).setName('Hierarchy').setHeading();
-
-        new Setting(containerEl)
-            .setName('Check heading hierarchy')
-            .setDesc('Show warnings when heading structure might be problematic')
-            .addToggle(toggle => toggle
-                .setValue(this.settings.checkHierarchy)
-                .onChange(async (value) => {
-                    this.settings.checkHierarchy = value;
-                    await this.save();
-                }));
-
-        new Setting(containerEl)
-            .setName('Allow hierarchy override')
-            .setDesc('Allow operations to proceed even when hierarchy issues are detected')
-            .addToggle(toggle => toggle
-                .setValue(this.settings.allowHierarchyOverride)
-                .onChange(async (value) => {
-                    this.settings.allowHierarchyOverride = value;
-                    await this.save();
-                }));
-    }
-
-    private addHelpSection(containerEl: HTMLElement): void {
-        const helpEl = containerEl.createEl('div', { cls: 'setting-item-description' });
-        helpEl.createEl('hr');
-        const heading = helpEl.createEl('h4', { text: 'Usage tips' });
-        heading.addClass('heading-helper-help-heading');
-
-        const p1 = helpEl.createEl('p');
-        p1.createEl('span', { text: "Configure hotkeys for all commands in Obsidian's main settings under " });
-        p1.createEl('strong', { text: 'Hotkeys' });
-        p1.createEl('span', { text: ' (search for "Heading helper").' });
-
-        const p2 = helpEl.createEl('p');
-        p2.createEl('span', { text: 'Click on gutter badges (if enabled) to change heading levels directly with your mouse, or focus one and press Enter.' });
+        switch (control.type) {
+            case 'toggle':
+                setting.addToggle(toggle => toggle.setValue(Boolean(value)).onChange(save));
+                break;
+            case 'dropdown':
+                setting.addDropdown(dropdown => dropdown.addOptions(control.options).setValue(String(value)).onChange(save));
+                break;
+            case 'color':
+                setting.addColorPicker(picker => picker.setValue(String(value)).onChange(save));
+                break;
+            case 'textarea':
+                setting.setClass('heading-helper-path-list').addTextArea(area => {
+                    area.setPlaceholder(control.placeholder ?? '').setValue(String(value)).onChange(save);
+                    area.inputEl.rows = control.rows ?? 4;
+                });
+                break;
+            case 'slider': {
+                const readout = setting.controlEl.createSpan({ text: String(value) });
+                setting.addSlider(slider => slider
+                    .setLimits(control.min, control.max, control.step)
+                    .setValue(Number(value))
+                    .onChange(next => {
+                        readout.setText(String(next));
+                        return save(next);
+                    }));
+                break;
+            }
+        }
     }
 }

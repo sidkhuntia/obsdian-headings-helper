@@ -135,7 +135,7 @@ export class HeadingOperations {
         for (const index of anchors) {
             const end = sectionEnd(outline, index, doc.lines.length);
             for (let j = index; j < outline.length && outline[j].line < end; j++) {
-                const level = outline[j].level + delta;
+                const level: HeadingLevel = outline[j].level + delta;
                 if (level < HeadingLevel.H1 || level > HeadingLevel.H6) {
                     new Notice(delta === -1
                         ? `Cannot promote "${outline[index].title}": its section contains an H1 heading.`
@@ -143,7 +143,7 @@ export class HeadingOperations {
                     return false;
                 }
                 newLevels[j] = level;
-                changes.push({ line: outline[j].line, from: outline[j].level as HeadingLevel, to: level as HeadingLevel });
+                changes.push({ line: outline[j].line, from: outline[j].level, to: level });
             }
         }
 
@@ -708,7 +708,7 @@ export class HeadingOperations {
      * @returns void
      */
     smartPromote(editor: Editor): void {
-        this.cycleHeading(editor, 'up');
+        void this.cycleHeading(editor, 'up');
     }
 
     /**
@@ -718,7 +718,7 @@ export class HeadingOperations {
      * @returns void
      */
     smartDemote(editor: Editor): void {
-        this.cycleHeading(editor, 'down');
+        void this.cycleHeading(editor, 'down');
     }
 
     /**

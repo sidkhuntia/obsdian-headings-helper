@@ -124,7 +124,7 @@ export class MarkdownParser {
      */
     static scan(lines: readonly string[]): DocLine[] {
         const n = lines.length;
-        const out: DocLine[] = new Array(n);
+        const out = new Array<DocLine>(n);
         let i = 0;
 
         if (n > 1 && FRONTMATTER_OPEN.test(lines[0])) {
@@ -297,7 +297,7 @@ export class MarkdownParser {
 
     static targetOf(token: CycleToken): LevelTarget {
         if (token === 'List' || token === 'Text') return token;
-        return Number(token.charAt(1)) as HeadingLevel;
+        return Number(token.charAt(1));
     }
 
     /**
@@ -314,21 +314,21 @@ export class MarkdownParser {
                 if (currentLevel === HeadingLevel.H1) {
                     return HeadingLevel.H1; // Stay at H1, don't go to paragraph
                 } else {
-                    return (currentLevel - 1) as HeadingLevel;
+                    return (currentLevel - 1);
                 }
 
             case 'down': // Demote (increase level number)
                 if (currentLevel === HeadingLevel.H6) {
                     return wrapAfterH6 ? HeadingLevel.Paragraph : HeadingLevel.H6;
                 } else {
-                    return (currentLevel + 1) as HeadingLevel;
+                    return (currentLevel + 1);
                 }
 
             case 'cycle':
                 if (currentLevel === HeadingLevel.H6) {
                     return wrapAfterH6 ? HeadingLevel.Paragraph : HeadingLevel.H6;
                 } else {
-                    return (currentLevel + 1) as HeadingLevel;
+                    return (currentLevel + 1);
                 }
 
             default:

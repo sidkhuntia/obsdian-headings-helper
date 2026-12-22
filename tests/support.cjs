@@ -55,6 +55,7 @@ function loadSources() {
                 this.children.push(child);
                 return child;
             },
+            createDiv(info) { return this.createEl('div', info); },
             createSpan(info) { return this.createEl('span', info); }
         };
     }

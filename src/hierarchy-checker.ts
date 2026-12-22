@@ -128,8 +128,8 @@ export class HierarchyChecker {
                 (below > 0 ? ` (and re-level ${below} heading${below === 1 ? '' : 's'} below it).` : '.');
             const warning: HierarchyWarning = {
                 type: 'level_skip',
-                currentLevel: issue.level as HeadingLevel,
-                targetLevel: issue.fixedLevel as HeadingLevel,
+                currentLevel: issue.level,
+                targetLevel: issue.fixedLevel,
                 lineNumber: issue.line + 1,
                 headingIndex: issue.index,
                 message,
@@ -294,7 +294,7 @@ export class HierarchyChecker {
                 currentLevel,
                 targetLevel,
                 lineNumber,
-                message: `Converting ${this.levelToString(currentLevel)} to Paragraph might orphan existing lower-level headings (e.g., ${this.levelToString((currentLevel + 1) as HeadingLevel)}). Review structure.`
+                message: `Converting ${this.levelToString(currentLevel)} to Paragraph might orphan existing lower-level headings (e.g., ${this.levelToString((currentLevel + 1))}). Review structure.`
             };
         }
 
@@ -334,7 +334,7 @@ export class RepairPreviewModal extends Modal {
         const list = contentEl.createEl('ul', { cls: 'heading-helper-repair-list' });
         for (const item of this.items) {
             const row = list.createEl('li');
-            row.createEl('div', { text: `Line ${item.line + 1}` });
+            row.createDiv({ text: `Line ${item.line + 1}` });
             row.createEl('code', { text: item.before.trim() });
             row.createSpan({ text: '  →  ' });
             row.createEl('code', { text: item.after.trim() });

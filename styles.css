@@ -13,9 +13,15 @@
 	display: none;
 }
 
-/* Canvas cards, and notes excluded by file/folder settings */
-.cm-editor:has(.heading-helper-excluded) .cm-heading-helper-gutter {
-	display: none !important;
+/*
+  Canvas cards, and notes excluded by file/folder settings.
+  Collapsed rather than display: none, because CodeMirror forces the display of its gutters.
+*/
+.heading-helper-excluded .cm-heading-helper-gutter {
+	min-width: 0;
+	overflow: hidden;
+	visibility: hidden;
+	width: 0;
 }
 
 /* Main gutter styling */

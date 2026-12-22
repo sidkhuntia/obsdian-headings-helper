@@ -139,7 +139,7 @@ export function planRepair(headings: readonly OutlineHeading[]): HeadingChange[]
     const { fixed } = analyzeLevels(headings.map(h => h.level));
     const changes: HeadingChange[] = [];
     headings.forEach((h, i) => {
-        if (fixed[i] !== h.level) changes.push({ line: h.line, from: h.level as HeadingLevel, to: fixed[i] as HeadingLevel });
+        if (fixed[i] !== h.level) changes.push({ line: h.line, from: h.level, to: fixed[i] });
     });
     return changes;
 }
@@ -173,7 +173,7 @@ export function findSkippedLevels(headings: readonly OutlineHeading[]): SkippedL
         for (let j = i; j < headings.length; j++) {
             if (j > i && levels[j] <= levels[i]) break;
             if (fixed[j] !== levels[j]) {
-                changes.push({ line: headings[j].line, from: levels[j] as HeadingLevel, to: fixed[j] as HeadingLevel });
+                changes.push({ line: headings[j].line, from: levels[j], to: fixed[j] });
             }
         }
         issues.push({

@@ -6,9 +6,7 @@ import { HeadingHelperSettings, isPathExcluded } from './types';
 
 export function breadcrumbs(settings: HeadingHelperSettings) {
     return showPanel.of(view => {
-        const dom = view.dom.ownerDocument.createElement('nav');
-        dom.className = 'heading-helper-path';
-        dom.setAttribute('aria-label', 'Section path');
+        const dom = createEl('nav', { cls: 'heading-helper-path', attr: { 'aria-label': 'Section path' } });
         let headings: ReturnType<typeof getOutline> = [];
         let parents: number[] = [];
         let previous = '';
@@ -39,15 +37,13 @@ export function breadcrumbs(settings: HeadingHelperSettings) {
             dom.replaceChildren();
             for (const heading of path) {
                 if (dom.childElementCount) dom.append(' › ');
-                const button = dom.ownerDocument.createElement('button');
-                button.textContent = heading.title || 'H' + heading.level;
+                const button = dom.createEl('button', { text: heading.title || 'H' + heading.level });
                 button.addEventListener('click', () => {
                     if (heading.line >= view.state.doc.lines) return;
                     const anchor = view.state.doc.line(heading.line + 1).from;
                     view.dispatch({ selection: { anchor }, effects: EditorView.scrollIntoView(anchor, { y: 'start' }) });
                     view.focus();
                 });
-                dom.append(button);
             }
         }
         function rebuild() {

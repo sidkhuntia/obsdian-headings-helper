@@ -22,7 +22,7 @@ export default class HeadingHelperPlugin extends Plugin {
     }
 
     async loadSettings(): Promise<void> {
-        this.settings = normalizeSettings(await this.loadData());
+        this.settings = normalizeSettings(await this.loadData() as Partial<HeadingHelperSettings> | null);
     }
 
     async saveSettings(): Promise<void> {
@@ -35,8 +35,8 @@ export default class HeadingHelperPlugin extends Plugin {
         this.headingOps = new HeadingOperations(this.settings, this.app);
         this.badgeManager = new GutterBadgeManager(
             this.settings,
-            (line, level, editor) => this.headingOps.setHeadingLevel(editor, level, line),
-            (line, delta, editor) => this.headingOps.shiftSection(editor, delta, line - 1),
+            (line, level, editor) => { void this.headingOps.setHeadingLevel(editor, level, line); },
+            (line, delta, editor) => { void this.headingOps.shiftSection(editor, delta, line - 1); },
             this.app
         );
     }
@@ -91,7 +91,7 @@ export default class HeadingHelperPlugin extends Plugin {
                 id: `set-heading-${level}`,
                 name: `Set as heading ${level}`,
                 editorCallback: (editor: Editor) =>
-                    this.headingOps.setHeadingLevel(editor, level as HeadingLevel)
+                    this.headingOps.setHeadingLevel(editor, level)
             });
         }
 

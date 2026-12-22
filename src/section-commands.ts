@@ -98,7 +98,7 @@ function replaceLines(editor: Editor, lines: string[], start: number, end: numbe
 }
 
 function blanks(n: number): string[] {
-    return new Array(n).fill('');
+    return new Array<string>(n).fill('');
 }
 
 /** Text Obsidian uses to match a heading inside a link subpath. */
@@ -213,7 +213,7 @@ async function copyHeadingLink(plugin: Plugin, editor: Editor, ctx: CommandConte
     try {
         await navigator.clipboard.writeText(link);
         new Notice(`Copied ${link}`);
-    } catch (e) {
+    } catch {
         new Notice('Could not copy to the clipboard.');
     }
 }
